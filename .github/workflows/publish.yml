@@ -1,0 +1,71 @@
+name: Release live in store
+
+on:
+  # The one click: Actions > Release live in store > Run workflow
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version now live for everyone in the store (like 1.1.0)
+        required: true
+        type: string
+      platform:
+        description: Which store
+        required: true
+        type: choice
+        options: [android, ios]
+        default: android
+  # A change made to the file by hand (such as "minimum") is published too.
+  push:
+    branches: [main]
+    paths: [version.json]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}version.json
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Set the new version
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ inputs.version }}
+          PLATFORM: ${{ inputs.platform }}
+        run: python3 update.py set "$PLATFORM" "$VERSION"
+
+      - name: Check the file
+        run: python3 update.py check
+
+      - name: Save it to the repository
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update version.json"
+          git push
+
+      - name: Collect the site
+        run: mkdir site && cp version.json site/
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
