@@ -17,7 +17,7 @@ on:
   # A change made to the file by hand (such as "minimum") is published too.
   push:
     branches: [main]
-    paths: [version.json]
+    paths: [version.json, index.html, privacy.html, icon.png]
 
 permissions:
   contents: write
@@ -61,7 +61,7 @@ jobs:
           git push
 
       - name: Collect the site
-        run: mkdir site && cp version.json site/
+        run: mkdir site && cp version.json index.html privacy.html icon.png site/
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
